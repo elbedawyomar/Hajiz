@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NSS - Flight Status Checker</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #2c3e50 0%, #3498db 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header .subtitle {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .content {
+            padding: 40px;
+        }
+
+        .search-section {
+            margin-bottom: 30px;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        input {
+            flex: 1;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+
+        button {
+            padding: 15px 30px;
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background: #2980b9;
+        }
+
+        button:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+        }
+
+        .flight-info {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .flight-info.visible {
+            display: block;
+        }
+
+        .status {
+            font-size: 1.2em;
+            font-weight: bold;
+            padding: 10px;
+            border-radius: 5px;
+            text-align: center;
+            margin: 10px 0;
+        }
+
+        .status.active {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status.delayed {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status.cancelled {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .info-item {
+            padding: 10px;
+            background: white;
+            border-radius: 5px;
+        }
+
+        .info-label {
+            font-weight: bold;
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .alert-button {
+            background: #e74c3c;
+            width: 100%;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .alert-button.visible {
+            display: block;
+        }
+
+        .alert-button:hover {
+            background: #c0392b;
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(5px);
+            z-index: 1000;
+        }
+
+        .modal.visible {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+        }
+
+        .modal h2 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 30px;
+        }
+
+        .modal-buttons button {
+            padding: 12px 25px;
+        }
+
+        .cancel-btn {
+            background: #95a5a6;
+        }
+
+        .cancel-btn:hover {
+            background: #7f8c8d;
+        }
+
+        .send-btn {
+            background: #27ae60;
+        }
+
+        .send-btn:hover {
+            background: #219a52;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            display: none;
+        }
+
+        .loading.visible {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 2s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .error.visible {
+            display: block;
+        }
+
+        .success {
+            background: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .success.visible {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🛡️ NSS</h1>
+            <div class="subtitle">No-Show Shield - Flight Status Monitor</div>
+        </div>
+
+        <div class="content">
+            <div class="search-section">
+                <div class="input-group">
+                    <input type="text" id="flightNumber" placeholder="Enter flight number (e.g., SV101, EK203)" maxlength="10">
+                    <button id="searchBtn">Check Flight Status</button>
+                </div>
+                <div class="loading" id="loading">
+                    <div class="spinner"></div>
+                    Searching for flight...
+                </div>
+                <div class="error" id="error"></div>
+                <div class="success" id="success"></div>
+            </div>
+
+            <div class="flight-info" id="flightInfo">
+                <div class="status" id="flightStatus">Flight Status</div>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <div class="info-label">Flight</div>
+                        <div id="flightCode">-</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Airline</div>
+                        <div id="airline">-</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Departure</div>
+                        <div id="departure">-</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Arrival</div>
+                        <div id="arrival">-</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Scheduled</div>
+                        <div id="scheduledTime">-</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Estimated</div>
+                        <div id="estimatedTime">-</div>
+                    </div>
+                </div>
+                
+                <button class="alert-button" id="alertBtn">🛡️ Send No-Show Protection Alert</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for sending alerts -->
+    <div class="modal" id="alertModal">
+        <div class="modal-content">
+            <h2>Send Protection Alert</h2>
+            <div class="form-group">
+                <label for="userName">Your Name</label>
+                <input type="text" id="userName" placeholder="Enter your full name">
+            </div>
+            <div class="form-group">
+                <label for="userEmail">Your Email</label>
+                <input type="email" id="userEmail" placeholder="Enter your email">
+            </div>
+            <div class="form-group">
+                <label for="hotelName">Hotel Name</label>
+                <input type="text" id="hotelName" placeholder="Enter hotel name">
+            </div>
+            <div class="form-group">
+                <label for="hotelEmail">Hotel Email</label>
+                <input type="email" id="hotelEmail" placeholder="Enter hotel's email address">
+            </div>
+            <div class="form-group">
+                <label for="bookingRef">Booking Reference</label>
+                <input type="text" id="bookingRef" placeholder="Enter your booking reference">
+            </div>
+            <div class="form-group">
+                <label for="checkInDate">Check-in Date</label>
+                <input type="date" id="checkInDate">
+            </div>
+            <div class="modal-buttons">
+                <button class="cancel-btn" id="cancelBtn">Cancel</button>
+                <button class="send-btn" id="sendBtn">Send Alert</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- EmailJS Script -->
+    <script src="https://cdn.jsdelivr.net/npm/emailjs-com@3.2.0/dist/email.min.js"></script>
+    <script>
+        // Initialize EmailJS with your User ID
+        emailjs.init("P7AjRQUHFBJ9WrjRF");
+
+        // DOM Elements
+        const flightNumberInput = document.getElementById('flightNumber');
+        const searchBtn = document.getElementById('searchBtn');
+        const loading = document.getElementById('loading');
+        const errorDiv = document.getElementById('error');
+        const successDiv = document.getElementById('success');
+        const flightInfo = document.getElementById('flightInfo');
+        const flightStatus = document.getElementById('flightStatus');
+        const flightCode = document.getElementById('flightCode');
+        const airline = document.getElementById('airline');
+        const departure = document.getElementById('departure');
+        const arrival = document.getElementById('arrival');
+        const scheduledTime = document.getElementById('scheduledTime');
+        const estimatedTime = document.getElementById('estimatedTime');
+        const alertBtn = document.getElementById('alertBtn');
+        const alertModal = document.getElementById('alertModal');
+        const cancelBtn = document.getElementById('cancelBtn');
+        const sendBtn = document.getElementById('sendBtn');
+
+        // Store current flight data for email template
+        let currentFlightData = null;
+
+        // API Configuration
+        const API_KEY = '09ee99b0b369517f8328aaa082db3b24';
+        const API_BASE_URL = 'http://api.aviationstack.com/v1';
+
+        // Event Listeners
+        searchBtn.addEventListener('click', searchFlight);
+        flightNumberInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') searchFlight();
+        });
+        alertBtn.addEventListener('click', openAlertModal);
+        cancelBtn.addEventListener('click', closeAlertModal);
+        sendBtn.addEventListener('click', sendAlert);
+
+        async function searchFlight() {
+            const flightNumber = flightNumberInput.value.trim().toUpperCase();
+            
+            if (!flightNumber) {
+                showError('Please enter a flight number');
+                return;
+            }
+
+            // Show loading, hide previous results and errors
+            loading.classList.add('visible');
+            errorDiv.classList.remove('visible');
+            successDiv.classList.remove('visible');
+            flightInfo.classList.remove('visible');
+            alertBtn.classList.remove('visible');
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/flights?access_key=${API_KEY}&flight_iata=${flightNumber}`);
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error?.message || 'API request failed');
+                }
+
+                if (!data.data || data.data.length === 0) {
+                    throw new Error('Flight not found. Please check the flight number.');
+                }
+
+                const flight = data.data[0];
+                currentFlightData = flight; // Store for email
+                displayFlightInfo(flight);
+                
+            } catch (error) {
+                console.error('Error:', error);
+                showError(error.message || 'Failed to fetch flight data. Please try again.');
+            } finally {
+                loading.classList.remove('visible');
+            }
+        }
+
+        function displayFlightInfo(flight) {
+            // Basic flight information
+            flightCode.textContent = `${flight.airline?.iata || ''}${flight.flight?.iata || ''}`;
+            airline.textContent = flight.airline?.name || 'Unknown';
+            departure.textContent = `${flight.departure?.airport} (${flight.departure?.iata})`;
+            arrival.textContent = `${flight.arrival?.airport} (${flight.arrival?.iata})`;
+            
+            // Time information
+            const scheduled = new Date(flight.departure?.scheduled || '');
+            const estimated = new Date(flight.departure?.estimated || flight.departure?.scheduled || '');
+            
+            scheduledTime.textContent = scheduled.toLocaleString();
+            estimatedTime.textContent = estimated.toLocaleString();
+
+            // Status handling
+            const status = flight.flight_status;
+            let statusText = status.toUpperCase();
+            let statusClass = 'active';
+            let showAlertButton = false;
+
+            if (status === 'active' || status === 'scheduled') {
+                // Check if flight is delayed
+                const delay = flight.departure?.delay;
+                if (delay && delay > 0) {
+                    statusText = `DELAYED (${delay} minutes)`;
+                    statusClass = 'delayed';
+                    showAlertButton = true;
+                } else {
+                    statusText = 'ON TIME';
+                }
+            } else if (status === 'cancelled') {
+                statusText = 'CANCELLED';
+                statusClass = 'cancelled';
+                showAlertButton = true;
+            } else if (status === 'landed') {
+                statusText = 'LANDED';
+            } else if (status === 'incident' || status === 'diverted') {
+                statusText = 'DISRUPTED';
+                statusClass = 'delayed';
+                showAlertButton = true;
+            }
+
+            flightStatus.textContent = statusText;
+            flightStatus.className = `status ${statusClass}`;
+
+            // Show flight info
+            flightInfo.classList.add('visible');
+
+            // Show alert button if flight is delayed, cancelled, or disrupted
+            if (showAlertButton) {
+                alertBtn.classList.add('visible');
+            }
+        }
+
+        function showError(message) {
+            errorDiv.textContent = message;
+            errorDiv.classList.add('visible');
+        }
+
+        function showSuccess(message) {
+            successDiv.textContent = message;
+            successDiv.classList.add('visible');
+        }
+
+        function openAlertModal() {
+            alertModal.classList.add('visible');
+        }
+
+        function closeAlertModal() {
+            alertModal.classList.remove('visible');
+            // Clear form fields
+            document.getElementById('userName').value = '';
+            document.getElementById('userEmail').value = '';
+            document.getElementById('hotelName').value = '';
+            document.getElementById('hotelEmail').value = '';
+            document.getElementById('bookingRef').value = '';
+            document.getElementById('checkInDate').value = '';
+        }
+
+        async function sendAlert() {
+            const userName = document.getElementById('userName').value.trim();
+            const userEmail = document.getElementById('userEmail').value.trim();
+            const hotelName = document.getElementById('hotelName').value.trim();
+            const hotelEmail = document.getElementById('hotelEmail').value.trim();
+            const bookingRef = document.getElementById('bookingRef').value.trim();
+            const checkInDate = document.getElementById('checkInDate').value;
+
+            // Basic validation
+            if (!userName || !userEmail || !hotelName || !hotelEmail || !bookingRef || !checkInDate) {
+                showError('Please fill in all fields');
+                return;
+            }
+
+            // Validate email format
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(userEmail) || !emailRegex.test(hotelEmail)) {
+                showError('Please enter valid email addresses');
+                return;
+            }
+
+            // Show loading state
+            sendBtn.textContent = 'Sending...';
+            sendBtn.disabled = true;
+
+            try {
+                // Prepare email template parameters for EmailJS
+                const templateParams = {
+                    // EmailJS required parameters
+                    to_email: hotelEmail,
+                    from_name: 'NSS System',
+                    reply_to: userEmail,
+                    
+                    // Template content parameters
+                    guest_name: userName,
+                    user_email: userEmail,
+                    hotel_name: hotelName,
+                    booking_reference: bookingRef,
+                    check_in_date: new Date(checkInDate).toLocaleDateString('en-US', { 
+                        year: 'numeric', 
+                        month: 'long', 
+                        day: 'numeric' 
+                    }),
+                    flight_number: currentFlightData ? `${currentFlightData.airline?.iata || ''}${currentFlightData.flight?.iata || ''}` : 'Unknown',
+                    airline: currentFlightData?.airline?.name || 'Unknown',
+                    departure_airport: currentFlightData?.departure?.airport || 'Unknown',
+                    arrival_airport: currentFlightData?.arrival?.airport || 'Unknown',
+                    scheduled_departure: currentFlightData?.departure?.scheduled ? 
+                        new Date(currentFlightData.departure.scheduled).toLocaleString('en-US', {
+                            weekday: 'long',
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                        }) : 'Unknown',
+                    estimated_departure: currentFlightData?.departure?.estimated ? 
+                        new Date(currentFlightData.departure.estimated).toLocaleString('en-US', {
+                            weekday: 'long',
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                        }) : 
+                        (currentFlightData?.departure?.scheduled ? 
+                            new Date(currentFlightData.departure.scheduled).toLocaleString('en-US', {
+                                weekday: 'long',
+                                year: 'numeric',
+                                month: 'long',
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                            }) : 'Unknown'),
+                    flight_status: currentFlightData?.flight_status?.toUpperCase() || 'UNKNOWN',
+                    delay_minutes: currentFlightData?.departure?.delay || 0,
+                    current_date: new Date().toLocaleDateString('en-US', { 
+                        year: 'numeric', 
+                        month: 'long', 
+                        day: 'numeric' 
+                    })
+                };
+
+                console.log('Sending email with parameters:', templateParams);
+
+                // Send email using EmailJS
+                const response = await emailjs.send(
+                    'service_3a4c58f',
+                    'template_y10d64g',
+                    templateParams
+                );
+
+                console.log('Email sent successfully:', response);
+                showSuccess('🛡️ Protection Alert Sent Successfully! The hotel has been notified about your flight delay.');
+                closeAlertModal();
+                
+            } catch (error) {
+                console.error('Failed to send email:', error);
+                if (error.text) {
+                    showError(`Failed to send alert: ${error.text}`);
+                } else if (error.status === 422) {
+                    showError('Email configuration error. Please check your EmailJS template parameters.');
+                } else {
+                    showError('Failed to send alert. Please check your EmailJS configuration and try again.');
+                }
+            } finally {
+                // Reset button state
+                sendBtn.textContent = 'Send Alert';
+                sendBtn.disabled = false;
+            }
+        }
+
+        // Set minimum date for check-in to today
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('checkInDate').min = today;
+        
+        // Set default check-in date to tomorrow
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        document.getElementById('checkInDate').value = tomorrow.toISOString().split('T')[0];
+    </script>
+</body>
+</html>
